@@ -153,6 +153,28 @@ export const DICCIONARIO_EN: Record<string, string> = {
     "The details were saved, but the reward couldn't be created. Stamps were not changed.",
   "Los datos se guardaron, pero no se pudieron actualizar los sellos. Intentá de nuevo.":
     "The details were saved, but the stamps couldn't be updated. Try again.",
+  "Registrar visita manual": "Add visit manually",
+  "Si la clienta no tiene el QR, registrá la visita acá. También suma un sello y puede generar el premio.":
+    "If the client doesn't have their QR, add the visit here. It also adds a stamp and can generate the reward.",
+  "Agregar visita de hoy": "Add today's visit",
+  "Guardá o descartá los cambios de sellos antes de registrar la visita.":
+    "Save or discard the stamp changes before adding the visit.",
+  "No se pudo registrar la visita. Intentá de nuevo.":
+    "The visit couldn't be added. Try again.",
+  "La visita se registró, pero no se pudieron leer los sellos. Ajustalos a mano si hace falta.":
+    "The visit was added, but the stamps couldn't be read. Adjust them manually if needed.",
+  "La visita se registró, pero no se pudo sumar el sello. Ajustalo a mano si hace falta.":
+    "The visit was added, but the stamp couldn't be added. Adjust it manually if needed.",
+  "La visita se registró y el sello quedó en la meta, pero no se pudo generar el premio. Avisá a la administradora.":
+    "The visit was added and the stamp stayed at the goal, but the reward couldn't be created. Let the admin know.",
+  "Visita registrada. Completó la meta y se generó el premio pendiente.":
+    "Visit added. They reached the goal and a pending reward was created.",
+  "Visita registrada. Completó la meta, pero ya tenía un premio pendiente; no se generó otro.":
+    "Visit added. They reached the goal, but already had a pending reward; no new one was created.",
+  "Visita registrada como miembro.": "Visit added as a member.",
+  "Visita registrada.": "Visit added.",
+  "Ocurrió un error al registrar la visita. Revisá la lista antes de reintentar.":
+    "Something went wrong while adding the visit. Check the list before trying again.",
   "Cancelar": "Cancel",
   "Guardar cambios": "Save changes",
   "Eliminar cliente": "Delete client",
