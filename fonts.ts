@@ -1,59 +1,68 @@
-import {
-  Caveat,
-  Dancing_Script,
-  Pacifico,
-  Satisfy,
-  Kaushan_Script,
-  Great_Vibes,
-  Alex_Brush,
-  Inter,
-} from "next/font/google";
+import localFont from "next/font/local";
 
-// Tipografia manuscrita: Logo, nombre de marca, titulos tipo "Registrar clientes"
-export const caveat = Caveat({
-  subsets: ["latin"],
+// Fuentes auto-hospedadas para que el build no dependa de Google Fonts.
+// Los archivos están en /fonts y se descargaron de Google Fonts (subset latin).
+export const caveat = localFont({
+  src: "./fonts/caveat-latin.woff2",
   variable: "--font-caveat",
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
+  preload: false,
 });
 
-export const dancingScript = Dancing_Script({
-  subsets: ["latin"],
+export const dancingScript = localFont({
+  src: "./fonts/dancing-script-latin.woff2",
   variable: "--font-dancing",
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
+  preload: false,
 });
 
-export const pacifico = Pacifico({
-  subsets: ["latin"],
+export const pacifico = localFont({
+  src: "./fonts/pacifico-latin.woff2",
   variable: "--font-pacifico",
   weight: "400",
+  display: "swap",
+  preload: false,
 });
 
-export const satisfy = Satisfy({
-  subsets: ["latin"],
+export const satisfy = localFont({
+  src: "./fonts/satisfy-latin.woff2",
   variable: "--font-satisfy",
   weight: "400",
+  display: "swap",
+  preload: false,
 });
 
-export const kaushanScript = Kaushan_Script({
-  subsets: ["latin"],
+export const kaushanScript = localFont({
+  src: "./fonts/kaushan-script-latin.woff2",
   variable: "--font-kaushan",
   weight: "400",
+  display: "swap",
+  preload: false,
 });
 
-export const greatVibes = Great_Vibes({
-  subsets: ["latin"],
+export const greatVibes = localFont({
+  src: "./fonts/great-vibes-latin.woff2",
   variable: "--font-great-vibes",
   weight: "400",
+  display: "swap",
+  preload: false,
 });
 
-export const alexBrush = Alex_Brush({
-  subsets: ["latin"],
+export const alexBrush = localFont({
+  src: "./fonts/alex-brush-latin.woff2",
   variable: "--font-alex-brush",
   weight: "400",
+  display: "swap",
+  preload: false,
 });
 
 // Tipografia sans: todo el contenido (formularios, tablas, cuerpo)
-export const inter = Inter({
-  subsets: ["latin"],
+export const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
   variable: "--font-inter",
+  weight: "100 900",
+  display: "swap",
+  preload: true,
 });
