@@ -16,6 +16,18 @@ export { fechaLarga };
 /** Tope por envío. Gmail aguanta más, pero la lista actual es chica. */
 export const MAX_DESTINATARIOS = 100;
 
+/** A quién va dirigida una campaña. */
+export type AudienciaCampana = "miembros" | "todos";
+
+export const AUDIENCIAS: Array<{ id: AudienciaCampana; label: string }> = [
+  { id: "miembros", label: "Miembros" },
+  { id: "todos", label: "Todos los clientes" },
+];
+
+export function esAudiencia(valor: unknown): valor is AudienciaCampana {
+  return valor === "miembros" || valor === "todos";
+}
+
 export type ErrorCampana = {
   nombre: string;
   correo: string;
@@ -34,12 +46,13 @@ export type Campana = {
   errores: ErrorCampana[];
 };
 
-export type MiembroPromocion = {
+export type ClientePromocion = {
   id: string;
   nombre: string;
   codigo: string;
   correo: string;
   optOut: boolean;
+  membresia: boolean;
 };
 
 export type DatosCampana = {
@@ -49,6 +62,8 @@ export type DatosCampana = {
   titulo: string;
   mensaje: string;
   vigenteHasta: string | null;
+  /** A quién va dirigida: miembros o todos los clientes. */
+  audiencia: AudienciaCampana;
   /** Origen absoluto del sitio (https://afrobroccoli.vercel.app). */
   origen: string;
   prueba?: boolean;
@@ -91,6 +106,15 @@ export function construirCorreoCampana(datos: DatosCampana) {
   const origen = datos.origen.replace(/\/$/, "");
   const urlTarjeta = `${origen}/c/${encodeURIComponent(datos.codigo)}`;
   const prueba = Boolean(datos.prueba);
+  const paraMiembros = datos.audiencia === "miembros";
+  const etiqueta = paraMiembros
+    ? "Promoción para miembros"
+    : "Promoción para clientes";
+  const pie = prueba
+    ? "Este es un correo de prueba. No se envió a ninguna clienta."
+    : paraMiembros
+      ? "Recibís este correo por ser miembro de AfroBroccoli. Si no querés recibir promociones, avisanos en el salón o respondé este correo."
+      : "Recibís este correo por ser cliente de AfroBroccoli. Si no querés recibir promociones, avisanos en el salón o respondé este correo.";
 
   const lineas = [
     `Hola ${datos.nombre},`,
@@ -103,9 +127,7 @@ export function construirCorreoCampana(datos: DatosCampana) {
     "",
     `Tu tarjeta: ${urlTarjeta}`,
     "",
-    prueba
-      ? "Este es un correo de prueba. No se envió a ninguna clienta."
-      : "Si no querés recibir promociones, avisanos en el salón o respondé este correo.",
+    pie,
     "",
     "AfroBroccoli",
   ];
@@ -124,7 +146,7 @@ export function construirCorreoCampana(datos: DatosCampana) {
             <tr>
               <td style="background:#221B19;padding:28px 24px;text-align:center;">
                 <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:26px;color:#FFF8EE;">AfroBroccoli</p>
-                <p style="margin:6px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#FF66C4;letter-spacing:1.4px;text-transform:uppercase;">Promoción para miembros</p>
+                <p style="margin:6px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#FF66C4;letter-spacing:1.4px;text-transform:uppercase;">${etiqueta}</p>
               </td>
             </tr>
             <tr>
@@ -159,11 +181,7 @@ export function construirCorreoCampana(datos: DatosCampana) {
             <tr>
               <td style="padding:18px 24px;background:#FFF8EE;border-top:1px solid rgba(34,27,25,0.1);text-align:center;">
                 <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#6B5F5A;">
-                  ${
-                    prueba
-                      ? "Este es un correo de prueba. No se envió a ninguna clienta."
-                      : "Recibís este correo por ser miembro de AfroBroccoli. Si no querés recibir promociones, avisanos en el salón o respondé este correo."
-                  }
+                  ${escaparHtml(pie)}
                 </p>
                 <p style="margin:8px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6B5F5A;">AfroBroccoli</p>
               </td>

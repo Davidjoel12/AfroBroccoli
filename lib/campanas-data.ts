@@ -3,15 +3,15 @@ import { claveDia } from "./fechas";
 import {
   erroresDe,
   type Campana,
-  type MiembroPromocion,
+  type ClientePromocion,
 } from "./campanas";
 
 // ============================================================================
 // Lectura de datos de Promociones
 //
-// La página renderiza su esqueleto al instante y estos datos se cargan en el
-// cliente, igual que Perfil y Personalizar tarjeta. El envío real sigue en
-// /api/miembros/promocion, que valida el rol de admin en el servidor.
+// El Server Component la resuelve antes de renderizar, igual que Perfil y
+// Personalizar tarjeta. El envío real sigue en /api/miembros/promocion, que
+// valida el rol de admin en el servidor.
 // ============================================================================
 
 type ClienteFila = {
@@ -19,6 +19,7 @@ type ClienteFila = {
   nombre: string;
   codigo: string | null;
   email: string | null;
+  membresia: boolean;
   promociones_opt_out: boolean | null;
 };
 
@@ -35,7 +36,7 @@ type CampanaFila = {
 };
 
 export type DatosPromociones = {
-  miembros: MiembroPromocion[];
+  clientes: ClientePromocion[];
   campanas: Campana[];
   setupError: string | null;
   hoy: string;
@@ -50,8 +51,7 @@ export async function cargarDatosPromociones(
     await Promise.all([
       sb
         .from("clientes")
-        .select("id, nombre, codigo, email, promociones_opt_out")
-        .eq("membresia", true)
+        .select("id, nombre, codigo, email, membresia, promociones_opt_out")
         .order("nombre"),
       sb
         .from("campanas")
@@ -72,12 +72,11 @@ export async function cargarDatosPromociones(
     );
     setupError = errClientes.message;
 
-    // Sin la columna nueva igual mostramos los miembros, pero el envío queda
+    // Sin la columna nueva igual mostramos los clientes, pero el envío queda
     // desactivado hasta que se corra el SQL.
     const { data: baseData } = await sb
       .from("clientes")
-      .select("id, nombre, codigo, email")
-      .eq("membresia", true)
+      .select("id, nombre, codigo, email, membresia")
       .order("nombre");
 
     filasClientes = ((
@@ -97,12 +96,13 @@ export async function cargarDatosPromociones(
     if (!setupError) setupError = errCampanas.message;
   }
 
-  const miembros: MiembroPromocion[] = filasClientes.map((cliente) => ({
+  const clientes: ClientePromocion[] = filasClientes.map((cliente) => ({
     id: cliente.id,
     nombre: cliente.nombre,
     codigo: (cliente.codigo ?? "").trim(),
     correo: (cliente.email ?? "").trim(),
     optOut: Boolean(cliente.promociones_opt_out),
+    membresia: Boolean(cliente.membresia),
   }));
 
   const campanas: Campana[] = ((campanasData ?? []) as CampanaFila[]).map(
@@ -120,7 +120,7 @@ export async function cargarDatosPromociones(
   );
 
   return {
-    miembros,
+    clientes,
     campanas,
     setupError: setupError || null,
     hoy: claveDia(),

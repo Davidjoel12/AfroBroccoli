@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -9,23 +10,28 @@ import { useT } from "@/components/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import { fechaCorta } from "@/lib/miembros";
 import {
+  AUDIENCIAS,
   fechaLarga,
   MAX_DESTINATARIOS,
+  type AudienciaCampana,
   type Campana,
+  type ClientePromocion,
   type ErrorCampana,
-  type MiembroPromocion,
 } from "@/lib/campanas";
 
 // ============================================================================
-// Página de Promociones (Fase 2)
+// Compositor de campañas de promoción
 //
-// Solo la usa el admin. Acá se redacta una campaña, se ve la vista previa y
-// se manda a los miembros que tengan correo y no estén dados de baja. Los
-// destinatarios se leen en el cliente y el envío real vive en
-// /api/miembros/promocion, que valida el rol en el servidor.
+// Solo lo usa el admin. Acá se redacta una campaña, se elige la audiencia
+// (miembros o todos los clientes), se ve la vista previa y se manda a quienes
+// tengan correo y no estén dados de baja. Los destinatarios se leen en el
+// servidor y el envío real vive en /api/miembros/promocion.
 // ============================================================================
 
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const SELECT_CLASES =
+  "h-11 w-full cursor-pointer rounded-lg border border-ink/20 bg-white/50 px-3.5 text-ink focus:border-primary focus:ring-2 focus:ring-primary/30 focus:outline-none";
 
 type Formulario = {
   asunto: string;
@@ -87,6 +93,7 @@ function ConfirmarEnvioModal({
   asunto,
   titulo,
   cantidad,
+  audiencia,
   enviando,
   onClose,
   onConfirm,
@@ -94,16 +101,25 @@ function ConfirmarEnvioModal({
   asunto: string;
   titulo: string;
   cantidad: number;
+  audiencia: AudienciaCampana;
   enviando: boolean;
   onClose: () => void;
   onConfirm: () => void;
 }) {
   const t = useT();
+  const sustantivo =
+    cantidad === 1
+      ? audiencia === "miembros"
+        ? t("miembro")
+        : t("cliente")
+      : audiencia === "miembros"
+        ? t("miembros")
+        : t("clientes");
 
   return (
     <Modal
       titulo={t("Enviar promoción")}
-      subtitulo={`${cantidad} ${cantidad === 1 ? t("miembro") : t("miembros")}`}
+      subtitulo={`${cantidad} ${sustantivo}`}
       onClose={() => {
         if (!enviando) onClose();
       }}
@@ -137,7 +153,7 @@ function ConfirmarEnvioModal({
             <div>
               <dt className="text-muted">{t("Destinatarios")}</dt>
               <dd className="font-semibold text-ink">
-                {cantidad} {cantidad === 1 ? t("miembro") : t("miembros")}
+                {cantidad} {sustantivo}
               </dd>
             </div>
           </dl>
@@ -232,7 +248,7 @@ function CampanaDetalleModal({
               {campana.errores.map((error, indice) => (
                 <li key={`${error.correo}-${indice}`} className="px-3 py-2 text-xs">
                   <p className="font-semibold text-ink">
-                    {error.nombre || error.correo || t("Miembro")}
+                    {error.nombre || error.correo || t("Cliente")}
                   </p>
                   <p className="mt-0.5 text-danger">{error.mensaje}</p>
                 </li>
@@ -245,21 +261,21 @@ function CampanaDetalleModal({
   );
 }
 
-export default function PromocionesPanel({
-  miembros,
+export default function CampanasPanel({
+  clientes,
   campanas,
   setupError,
   hoy,
-  onRefresh,
 }: {
-  miembros: MiembroPromocion[];
+  clientes: ClientePromocion[];
   campanas: Campana[];
   setupError: string | null;
   hoy: string;
-  onRefresh: () => void;
 }) {
   const t = useT();
+  const router = useRouter();
 
+  const [audiencia, setAudiencia] = useState<AudienciaCampana>("miembros");
   const [formulario, setFormulario] = useState<Formulario>(FORMULARIO_VACIO);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [errorForm, setErrorForm] = useState("");
@@ -268,29 +284,35 @@ export default function PromocionesPanel({
   const [detalle, setDetalle] = useState<Campana | null>(null);
   const enviandoRef = useRef(false);
 
+  const esMiembros = audiencia === "miembros";
+  const clientesAudiencia = useMemo(
+    () => (esMiembros ? clientes.filter((cliente) => cliente.membresia) : clientes),
+    [clientes, esMiembros]
+  );
+
   const destinatarios = useMemo(
     () =>
-      miembros.filter(
-        (miembro) =>
-          !miembro.optOut &&
-          Boolean(miembro.codigo) &&
-          CORREO_VALIDO.test(miembro.correo)
+      clientesAudiencia.filter(
+        (cliente) =>
+          !cliente.optOut &&
+          Boolean(cliente.codigo) &&
+          CORREO_VALIDO.test(cliente.correo)
       ),
-    [miembros]
+    [clientesAudiencia]
   );
 
   const sinCorreo = useMemo(
     () =>
-      miembros.filter(
-        (miembro) =>
-          !Boolean(miembro.codigo) || !CORREO_VALIDO.test(miembro.correo)
+      clientesAudiencia.filter(
+        (cliente) =>
+          !Boolean(cliente.codigo) || !CORREO_VALIDO.test(cliente.correo)
       ).length,
-    [miembros]
+    [clientesAudiencia]
   );
 
   const optOut = useMemo(
-    () => miembros.filter((miembro) => miembro.optOut).length,
-    [miembros]
+    () => clientesAudiencia.filter((cliente) => cliente.optOut).length,
+    [clientesAudiencia]
   );
 
   const nombreEjemplo = destinatarios[0]?.nombre ?? t("Cliente");
@@ -307,6 +329,12 @@ export default function PromocionesPanel({
 
   function actualizar(campo: keyof Formulario, valor: string) {
     setFormulario((previo) => ({ ...previo, [campo]: valor }));
+    setErrorForm("");
+    setAviso(null);
+  }
+
+  function cambiarAudiencia(valor: AudienciaCampana) {
+    setAudiencia(valor);
     setErrorForm("");
     setAviso(null);
   }
@@ -349,16 +377,20 @@ export default function PromocionesPanel({
     }
 
     if (!prueba && destinatarios.length === 0) {
-      setErrorForm(t("No hay miembros con correo válido para enviar."));
+      setErrorForm(
+        esMiembros
+          ? t("No hay miembros con correo válido para enviar.")
+          : t("No hay clientes con correo válido para enviar.")
+      );
       setConfirmar(false);
       return;
     }
 
     if (!prueba && destinatarios.length > MAX_DESTINATARIOS) {
       setErrorForm(
-        `${t("Por ahora se pueden enviar hasta")} ${MAX_DESTINATARIOS} ${t(
-          "miembros por campaña."
-        )}`
+        `${t("Por ahora se pueden enviar hasta")} ${MAX_DESTINATARIOS} ${
+          esMiembros ? t("miembros por campaña.") : t("clientes por campaña.")
+        }`
       );
       setConfirmar(false);
       return;
@@ -378,6 +410,7 @@ export default function PromocionesPanel({
           titulo: formulario.titulo,
           mensaje: formulario.mensaje,
           vigenteHasta: formulario.vigenteHasta || null,
+          audiencia,
           prueba,
         }),
       });
@@ -423,7 +456,7 @@ export default function PromocionesPanel({
       });
       setFormulario(FORMULARIO_VACIO);
       setConfirmar(false);
-      onRefresh();
+      router.refresh();
     } catch (err) {
       console.error("[promociones:enviar]", err);
       setAviso({
@@ -439,22 +472,6 @@ export default function PromocionesPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      <Card className="overflow-hidden p-0">
-        <div className="bg-ink p-6 text-cream sm:p-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-mint">
-            {t("Campañas para miembros")}
-          </p>
-          <h2 className="mt-2 text-2xl font-semibold sm:text-3xl">
-            {t("Promociones")}
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-nav">
-            {t(
-              "Escribí una promoción del mes y enviála por correo a tus miembros."
-            )}
-          </p>
-        </div>
-      </Card>
-
       {setupError && (
         <div className="rounded-xl border border-danger/25 bg-danger/5 p-4 text-sm text-danger">
           <p className="font-semibold">
@@ -495,6 +512,23 @@ export default function PromocionesPanel({
           </div>
 
           <div className="mt-5 flex flex-col gap-4">
+            <Field label={t("Enviar a")} htmlFor="promo-audiencia">
+              <select
+                id="promo-audiencia"
+                className={SELECT_CLASES}
+                value={audiencia}
+                onChange={(evento) =>
+                  cambiarAudiencia(evento.target.value as AudienciaCampana)
+                }
+              >
+                {AUDIENCIAS.map((opcion) => (
+                  <option key={opcion.id} value={opcion.id}>
+                    {t(opcion.label)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
             <Field label={t("Asunto")} htmlFor="promo-asunto">
               <Input
                 id="promo-asunto"
@@ -529,7 +563,7 @@ export default function PromocionesPanel({
                 rows={8}
                 maxLength={4000}
                 placeholder={t(
-                  "Escribí el mensaje que van a recibir tus miembros."
+                  "Escribí el mensaje que van a recibir tus clientes."
                 )}
               />
             </Field>
@@ -565,7 +599,9 @@ export default function PromocionesPanel({
               <p className="mt-1 text-sm text-muted">
                 {t("Se enviará a")}{" "}
                 <strong className="text-ink">{destinatarios.length}</strong>{" "}
-                {t("miembros con correo válido.")}
+                {esMiembros
+                  ? t("miembros con correo válido.")
+                  : t("clientes con correo válido.")}
               </p>
               <p className="mt-1 text-xs text-muted">
                 {sinCorreo} {t("sin correo")} · {optOut} {t("dados de baja")}
@@ -573,12 +609,16 @@ export default function PromocionesPanel({
               {destinatarios.length > MAX_DESTINATARIOS && (
                 <p className="mt-2 text-xs font-medium text-danger">
                   {t("Por ahora se pueden enviar hasta")} {MAX_DESTINATARIOS}{" "}
-                  {t("miembros por campaña.")}
+                  {esMiembros
+                    ? t("miembros por campaña.")
+                    : t("clientes por campaña.")}
                 </p>
               )}
-              {miembros.length === 0 && (
+              {clientesAudiencia.length === 0 && (
                 <p className="mt-2 text-xs text-muted">
-                  {t("Todavía no hay miembros.")}
+                  {esMiembros
+                    ? t("Todavía no hay miembros.")
+                    : t("Todavía no hay clientes.")}
                 </p>
               )}
             </div>
@@ -601,7 +641,7 @@ export default function PromocionesPanel({
                 onClick={() => setConfirmar(true)}
                 disabled={!puedeEnviar}
               >
-                {t("Enviar a miembros")}
+                {esMiembros ? t("Enviar a miembros") : t("Enviar a clientes")}
               </Button>
               {enviando && (
                 <span className="text-xs text-muted">{t("Enviando…")}</span>
@@ -626,7 +666,9 @@ export default function PromocionesPanel({
             <div className="bg-ink px-5 py-6 text-center">
               <p className="font-script text-2xl text-cream">AfroBroccoli</p>
               <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">
-                {t("Promoción para miembros")}
+                {esMiembros
+                  ? t("Promoción para miembros")
+                  : t("Promoción para clientes")}
               </p>
             </div>
             <div className="p-5">
@@ -726,6 +768,7 @@ export default function PromocionesPanel({
           asunto={formulario.asunto}
           titulo={formulario.titulo}
           cantidad={destinatarios.length}
+          audiencia={audiencia}
           enviando={enviando}
           onClose={() => {
             if (!enviando) setConfirmar(false);

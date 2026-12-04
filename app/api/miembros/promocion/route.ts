@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase-server";
 import {
   construirCorreoCampana,
+  esAudiencia,
   MAX_DESTINATARIOS,
+  type AudienciaCampana,
   type ErrorCampana,
 } from "@/lib/campanas";
 import { correoConfigurado, enviarCorreo, origenDe } from "@/lib/email";
@@ -27,6 +29,7 @@ type Cuerpo = {
   titulo?: unknown;
   mensaje?: unknown;
   vigenteHasta?: unknown;
+  audiencia?: unknown;
   prueba?: unknown;
 };
 
@@ -97,6 +100,9 @@ export async function POST(request: Request) {
   const titulo = texto(cuerpo?.titulo).replace(/\s+/g, " ");
   const mensaje = texto(cuerpo?.mensaje);
   const vigenciaCruda = texto(cuerpo?.vigenteHasta);
+  const audiencia: AudienciaCampana = esAudiencia(cuerpo?.audiencia)
+    ? cuerpo.audiencia
+    : "miembros";
   const prueba = cuerpo?.prueba === true;
 
   if (asunto.length < 3 || asunto.length > 140) {
@@ -146,20 +152,23 @@ export async function POST(request: Request) {
       );
     }
 
-    // Usamos el primer miembro como muestra para que la prueba se vea igual
-    // que el correo real. Si no hay miembros, va un nombre genérico.
-    const { data: muestra } = await supabase
+    // Usamos el primer cliente de la audiencia como muestra para que la prueba
+    // se vea igual que el correo real. Si no hay clientes, va un nombre genérico.
+    const consultaMuestra = supabase
       .from("clientes")
       .select("nombre, codigo")
-      .eq("membresia", true)
       .order("nombre")
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
 
-    const nombreMuestra = String(
-      muestra?.nombre ?? "Cliente de prueba"
-    ).trim();
-    const codigoMuestra = String(muestra?.codigo ?? "AB-0000").trim();
+    const { data: muestra } = await (audiencia === "miembros"
+      ? consultaMuestra.eq("membresia", true)
+      : consultaMuestra
+    ).maybeSingle();
+
+    const nombreMuestra =
+      String(muestra?.nombre ?? "").trim() || "Cliente de prueba";
+    const codigoMuestra =
+      String(muestra?.codigo ?? "").trim() || "AB-0000";
 
     const correoArmado = construirCorreoCampana({
       nombre: nombreMuestra,
@@ -168,6 +177,7 @@ export async function POST(request: Request) {
       titulo,
       mensaje,
       vigenteHasta,
+      audiencia,
       origen,
       prueba: true,
     });
@@ -197,11 +207,15 @@ export async function POST(request: Request) {
     return error("sin_configurar", configurado.mensaje, 503);
   }
 
-  const { data, error: errClientes } = await supabase
+  const consultaClientes = supabase
     .from("clientes")
     .select("id, nombre, codigo, email, promociones_opt_out")
-    .eq("membresia", true)
     .order("nombre");
+
+  const { data, error: errClientes } = await (audiencia === "miembros"
+    ? consultaClientes.eq("membresia", true)
+    : consultaClientes
+  );
 
   if (errClientes) {
     console.error(
@@ -211,44 +225,46 @@ export async function POST(request: Request) {
     );
     return error(
       "consulta_fallida",
-      "No se pudieron leer los miembros. Revisá que el SQL de Promociones esté corrido.",
+      "No se pudieron leer los clientes. Revisá que el SQL de Promociones esté corrido.",
       500
     );
   }
 
-  const miembros = (data ?? []) as ClienteFila[];
+  const clientes = (data ?? []) as ClienteFila[];
 
-  const sinCorreo = miembros.filter((miembro) => {
-    const correo = (miembro.email ?? "").trim();
-    const codigo = (miembro.codigo ?? "").trim();
+  const sinCorreo = clientes.filter((cliente) => {
+    const correo = (cliente.email ?? "").trim();
+    const codigo = (cliente.codigo ?? "").trim();
     return !CORREO_VALIDO.test(correo) || !codigo;
   }).length;
 
-  const optOut = miembros.filter((miembro) =>
-    Boolean(miembro.promociones_opt_out)
+  const optOut = clientes.filter((cliente) =>
+    Boolean(cliente.promociones_opt_out)
   ).length;
 
-  const destinatarios: Destinatario[] = miembros
-    .filter((miembro) => {
-      const correo = (miembro.email ?? "").trim();
-      const codigo = (miembro.codigo ?? "").trim();
+  const destinatarios: Destinatario[] = clientes
+    .filter((cliente) => {
+      const correo = (cliente.email ?? "").trim();
+      const codigo = (cliente.codigo ?? "").trim();
       return (
-        !miembro.promociones_opt_out &&
+        !cliente.promociones_opt_out &&
         CORREO_VALIDO.test(correo) &&
         Boolean(codigo)
       );
     })
-    .map((miembro) => ({
-      nombre: (miembro.nombre ?? "").trim(),
-      codigo: (miembro.codigo ?? "").trim(),
-      correo: (miembro.email ?? "").trim(),
+    .map((cliente) => ({
+      nombre: (cliente.nombre ?? "").trim(),
+      codigo: (cliente.codigo ?? "").trim(),
+      correo: (cliente.email ?? "").trim(),
     }))
-    .filter((miembro) => Boolean(miembro.nombre));
+    .filter((cliente) => Boolean(cliente.nombre));
 
   if (destinatarios.length === 0) {
     return error(
       "sin_destinatarios",
-      "No hay miembros con correo válido para enviar.",
+      audiencia === "miembros"
+        ? "No hay miembros con correo válido para enviar."
+        : "No hay clientes con correo válido para enviar.",
       400
     );
   }
@@ -276,6 +292,7 @@ export async function POST(request: Request) {
           titulo,
           mensaje,
           vigenteHasta,
+          audiencia,
           origen,
         });
 
@@ -302,7 +319,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const omitidos = miembros.length - destinatarios.length;
+  const omitidos = clientes.length - destinatarios.length;
 
   const { data: campana, error: errCampana } = await supabase
     .from("campanas")

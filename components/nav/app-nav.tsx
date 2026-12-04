@@ -10,10 +10,11 @@ import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { useNotificaciones } from "@/components/notifications/notificaciones-provider";
 import { NotificacionesPanel } from "@/components/notifications/notificaciones-panel";
 
-const RUTAS = [
+const RUTAS: Array<{ href: string; label: string; soloAdmin?: boolean }> = [
   { href: "/", label: "Home" },
   { href: "/qr", label: "Código QR" },
   { href: "/configuracion", label: "Configuración" },
+  { href: "/promociones", label: "Promociones", soloAdmin: true },
 ];
 
 function IconMenu() {
@@ -51,7 +52,7 @@ function IconLogout() {
   );
 }
 
-export default function AppNav() {
+export default function AppNav({ esAdmin = false }: { esAdmin?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -59,6 +60,8 @@ export default function AppNav() {
   const [esEscritorio, setEsEscritorio] = useState(false);
   const { notificaciones, estaLeida } = useNotificaciones();
   const noLeidas = notificaciones.filter((n) => !estaLeida(n)).length;
+  // Promociones solo se muestra al admin, igual que su ruta.
+  const rutas = RUTAS.filter((ruta) => !ruta.soloAdmin || esAdmin);
 
   // Un solo panel montado a la vez: el popup de escritorio y el drawer móvil
   // comparten estado, y el popup cierra al hacer clic fuera, lo que cerraba
@@ -88,7 +91,7 @@ export default function AppNav() {
       {/* ===== Barra superior (desktop) ===== */}
       <header className="hidden bg-ink lg:block">
         <nav className="flex w-full items-stretch justify-around px-6 py-3">
-          {RUTAS.map((ruta) => (
+          {rutas.map((ruta) => (
             <Link
               key={ruta.href}
               href={ruta.href}
@@ -203,7 +206,7 @@ export default function AppNav() {
               </button>
             </div>
 
-            {RUTAS.map((ruta) => (
+            {rutas.map((ruta) => (
               <Link
                 key={ruta.href}
                 href={ruta.href}

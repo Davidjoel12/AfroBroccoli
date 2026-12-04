@@ -11,6 +11,58 @@
 // ============================================================================
 
 import { claveDia, MESES, ZONA_HORARIA } from "./fechas";
+import type { IdiomaCorreo } from "./idiomas";
+
+/** Texto que se usa si el admin todavía no personalizó el correo de cumpleaños. */
+export const MENSAJE_CUMPLEANOS_POR_DEFECTO =
+  "Todo el equipo de AfroBroccoli te desea un día hermoso.";
+
+export const MENSAJE_CUMPLEANOS_POR_DEFECTO_EN =
+  "The whole AfroBroccoli team wishes you a wonderful day.";
+
+export type TextosCumpleanos = {
+  etiqueta: string;
+  titulo: (nombre: string) => string;
+  asunto: (nombre: string) => string;
+  destacadoEtiqueta: string;
+  destacado: string;
+  detalle: string;
+  boton: string;
+  pie: string;
+  etiquetaTarjeta: string;
+  firma: string;
+};
+
+/** Textos fijos del correo de cumpleaños según el idioma de la clienta. */
+export function textosCumpleanos(idioma: IdiomaCorreo): TextosCumpleanos {
+  if (idioma === "en") {
+    return {
+      etiqueta: "Happy birthday",
+      titulo: (nombre) => `Happy birthday, ${nombre}!`,
+      asunto: (nombre) => `Happy birthday, ${nombre}! 🎉`,
+      destacadoEtiqueta: "A hug from the team",
+      destacado: "Thank you for being part of our community",
+      detalle: "We'll be waiting for you at the salon to celebrate.",
+      boton: "View my card",
+      pie: "With love, the AfroBroccoli team.",
+      etiquetaTarjeta: "Your card",
+      firma: "With love,\nAfroBroccoli team",
+    };
+  }
+
+  return {
+    etiqueta: "Feliz cumpleaños",
+    titulo: (nombre) => `¡Feliz cumpleaños, ${nombre}!`,
+    asunto: (nombre) => `¡Feliz cumpleaños, ${nombre}! 🎉`,
+    destacadoEtiqueta: "Un abrazo del equipo",
+    destacado: "Gracias por ser parte de nuestra comunidad",
+    detalle: "Te esperamos en el salón para celebrarte.",
+    boton: "Ver mi tarjeta",
+    pie: "Con cariño, equipo AfroBroccoli.",
+    etiquetaTarjeta: "Tu tarjeta",
+    firma: "Con cariño,\nEquipo AfroBroccoli",
+  };
+}
 
 export type DatosPremio = {
   folio: string;
@@ -190,6 +242,10 @@ export type DatosCumpleanos = {
   nombre: string;
   codigo: string;
   correo: string;
+  /** Mensaje editable del cuerpo en el idioma del correo. */
+  mensaje?: string;
+  /** Idioma del correo: español o inglés. */
+  idioma?: IdiomaCorreo;
   /** Origen absoluto del sitio (https://afrobroccoli.vercel.app). */
   origen: string;
   fecha?: Date;
@@ -205,20 +261,28 @@ type Plantilla = {
   urlTarjeta: string;
   acento: string;
   pie: string;
+  boton?: string;
+  idioma?: IdiomaCorreo;
 };
+
+function conSaltos(texto: string) {
+  return escaparHtml(texto).replace(/\n/g, "<br />");
+}
 
 function plantillaCorreo(p: Plantilla) {
   const etiqueta = escaparHtml(p.etiqueta);
   const titulo = escaparHtml(p.titulo);
-  const intro = escaparHtml(p.intro);
+  const intro = conSaltos(p.intro);
   const destacadoEtiqueta = escaparHtml(p.destacadoEtiqueta);
   const destacado = escaparHtml(p.destacado);
-  const detalle = p.detalle ? escaparHtml(p.detalle) : "";
+  const detalle = p.detalle ? conSaltos(p.detalle) : "";
   const urlTarjeta = escaparHtml(p.urlTarjeta);
   const pie = escaparHtml(p.pie);
+  const boton = escaparHtml(p.boton ?? "Ver mi tarjeta");
+  const idioma = p.idioma ?? "es";
 
   return `<!doctype html>
-<html lang="es">
+<html lang="${idioma}">
   <body style="margin:0;padding:0;background:#FFF8EE;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF8EE;padding:24px 12px;">
       <tr>
@@ -254,7 +318,7 @@ function plantillaCorreo(p: Plantilla) {
             <tr>
               <td style="padding:0 24px 24px;text-align:center;">
                 <a href="${urlTarjeta}" style="display:inline-block;background:${p.acento};color:#221B19;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;text-decoration:none;padding:12px 22px;border-radius:999px;">
-                  Ver mi tarjeta
+                  ${boton}
                 </a>
               </td>
             </tr>
@@ -386,32 +450,41 @@ export function construirCorreoRecordatorioMembresia(
 
 /** Felicitación automática del día del cumpleaños. */
 export function construirCorreoCumpleanos(datos: DatosCumpleanos) {
+  const idioma = datos.idioma ?? "es";
+  const textos = textosCumpleanos(idioma);
   const urlTarjeta = `${datos.origen.replace(/\/$/, "")}/c/${encodeURIComponent(datos.codigo)}`;
-  const asunto = `¡Feliz cumpleaños, ${datos.nombre}! 🎉`;
+  const mensaje =
+    datos.mensaje?.trim() ||
+    (idioma === "en"
+      ? MENSAJE_CUMPLEANOS_POR_DEFECTO_EN
+      : MENSAJE_CUMPLEANOS_POR_DEFECTO);
 
   const texto = [
-    `¡Feliz cumpleaños, ${datos.nombre}!`,
+    textos.titulo(datos.nombre),
     "",
-    "Todo el equipo de AfroBroccoli te desea un día hermoso.",
-    "Gracias por ser parte de nuestra comunidad. Te esperamos en el salón.",
+    mensaje,
     "",
-    `Tu tarjeta: ${urlTarjeta}`,
+    `${textos.destacado}.`,
+    textos.detalle,
     "",
-    "Con cariño,",
-    "Equipo AfroBroccoli",
+    `${textos.etiquetaTarjeta}: ${urlTarjeta}`,
+    "",
+    textos.firma,
   ].join("\n");
 
   const html = plantillaCorreo({
-    etiqueta: "Feliz cumpleaños",
-    titulo: `¡Feliz cumpleaños, ${datos.nombre}!`,
-    intro: "Todo el equipo de AfroBroccoli te desea un día hermoso.",
-    destacadoEtiqueta: "Un abrazo del equipo",
-    destacado: "Gracias por ser parte de nuestra comunidad",
-    detalle: "Te esperamos en el salón para celebrarte.",
+    etiqueta: textos.etiqueta,
+    titulo: textos.titulo(datos.nombre),
+    intro: mensaje,
+    destacadoEtiqueta: textos.destacadoEtiqueta,
+    destacado: textos.destacado,
+    detalle: textos.detalle,
     urlTarjeta,
     acento: "#FF66C4",
-    pie: "Con cariño, equipo AfroBroccoli.",
+    pie: textos.pie,
+    boton: textos.boton,
+    idioma,
   });
 
-  return { asunto, html, texto };
+  return { asunto: textos.asunto(datos.nombre), html, texto };
 }

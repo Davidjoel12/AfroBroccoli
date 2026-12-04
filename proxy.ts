@@ -5,7 +5,13 @@ import { createServerClient } from "@supabase/ssr";
 // Rutas públicas: login, registro por QR, la tarjeta del cliente (/c/AB-0042)
 // y los crons. Los crons se protegen solos con CRON_SECRET, no con la cookie
 // de sesión (Vercel Cron no manda cookies).
-const RUTAS_PUBLICAS = ["/login", "/registro", "/c/", "/api/cron/"];
+const RUTAS_PUBLICAS = [
+  "/login",
+  "/registro",
+  "/c/",
+  "/api/cron/",
+  "/auth/salir",
+];
 
 // Redirige a /login si no hay sesión activa; y de /login a / si ya hay sesión.
 export async function proxy(request: NextRequest) {
@@ -48,7 +54,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (haySesion && ruta.startsWith("/login")) {
+  // Si el layout expulsó a un usuario deshabilitado, dejamos que /login muestre
+  // el aviso aunque quede una cookie vieja. Sin esto, el proxy podría rebotarlo
+  // a "/" y entrar en un loop de redirecciones.
+  const avisoDeshabilitado =
+    request.nextUrl.searchParams.get("deshabilitado") === "1";
+
+  if (haySesion && ruta.startsWith("/login") && !avisoDeshabilitado) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
