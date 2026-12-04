@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Esqueleto de Miembros: se usa al navegar y mientras cargan los datos en el cliente.
+// Esqueleto de Miembros: se usa al navegar mientras el servidor carga los datos.
 export default function MiembrosSkeleton() {
   return (
     <div className="flex flex-col gap-5" aria-busy="true">

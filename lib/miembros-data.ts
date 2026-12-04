@@ -1,4 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  calcularAsistenciaMiembro,
+  mesesHasta,
+  type DatosAsistencia,
+  type VisitaAsistencia,
+} from "./asistencia";
 import { claveDia } from "./fechas";
 import {
   calcularResumenMembresia,
@@ -11,9 +17,9 @@ import {
 // ============================================================================
 // Lectura de datos de Miembros
 //
-// Vive fuera de la página para que la pantalla pueda renderizar su esqueleto
-// al instante y cargar los datos en el cliente, igual que Perfil y
-// Personalizar tarjeta. Las consultas siguen protegidas por RLS.
+// Vive fuera de la página para que el Server Component la resuelva antes de
+// renderizar, igual que Perfil y Personalizar tarjeta. Las consultas siguen
+// protegidas por RLS.
 // ============================================================================
 
 type ClienteFila = {
@@ -46,7 +52,14 @@ export type DatosMiembros = {
   config: ConfigMembresia;
   hoy: string;
   setupError: string | null;
+  asistencia: DatosAsistencia;
+  asistenciaError: string | null;
 };
+
+/** Meses de historial que se cargan para la pantalla de Asistencia. */
+const MESES_ASISTENCIA = 12;
+
+type VisitaFila = VisitaAsistencia & { cliente_id: string | null };
 
 function esEstadoCuota(valor: string): valor is PeriodoMembresia["estado"] {
   return valor === "pendiente" || valor === "pagado" || valor === "exento";
@@ -192,10 +205,100 @@ export async function cargarDatosMiembros(
     };
   });
 
+  // --------------------------------------------------------------------------
+  // Asistencia: se derivan los últimos 12 meses del historial de visitas.
+  // Se pide solo lo necesario y acotado por fecha para no traer todo el
+  // histórico del salón en cada carga de Miembros.
+  // --------------------------------------------------------------------------
+  const meses = mesesHasta(hoy, MESES_ASISTENCIA);
+  const porMiembro: DatosAsistencia["porMiembro"] = {};
+  let asistenciaError: string | null = null;
+
+  if (miembros.length > 0) {
+    // Panama es UTC-5 todo el año. Así el corte cae a medianoche local y no
+    // se cuela la noche del mes anterior.
+    const desde = new Date(
+      `${meses[0]}-01T00:00:00-05:00`
+    ).toISOString();
+    const ids = miembros.map((miembro) => miembro.id);
+    const PAGINA = 1000;
+    const filasVisitas: VisitaFila[] = [];
+    let errVisitas: { code?: string; message: string } | null = null;
+
+    // Supabase corta las respuestas en 1000 filas por defecto. Para que un
+    // salón con muchas visitas no pierda asistencia, se pagina hasta terminar.
+    for (let inicio = 0; ; inicio += PAGINA) {
+      const { data: pagina, error } = await sb
+        .from("visitas")
+        .select("id, cliente_id, created_at, membresia")
+        .in("cliente_id", ids)
+        .gte("created_at", desde)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(inicio, inicio + PAGINA - 1);
+
+      if (error) {
+        errVisitas = error;
+        break;
+      }
+
+      const filas = (pagina ?? []) as VisitaFila[];
+      filasVisitas.push(...filas);
+      if (filas.length < PAGINA) break;
+    }
+
+    if (errVisitas) {
+      console.error(
+        "[miembros:visitas]",
+        errVisitas.code,
+        errVisitas.message
+      );
+      asistenciaError = errVisitas.message;
+    } else {
+      const porCliente = new Map<string, VisitaAsistencia[]>();
+
+      for (const fila of filasVisitas) {
+        if (!fila.cliente_id) continue;
+        const lista = porCliente.get(fila.cliente_id) ?? [];
+        lista.push({
+          created_at: fila.created_at,
+          membresia: Boolean(fila.membresia),
+        });
+        porCliente.set(fila.cliente_id, lista);
+      }
+
+      for (const miembro of miembros) {
+        porMiembro[miembro.id] = calcularAsistenciaMiembro({
+          visitas: porCliente.get(miembro.id) ?? [],
+          membresiaDesde: miembro.membresiaDesde,
+          hoy,
+          meses,
+        });
+      }
+    }
+  }
+
+  // Si la consulta falló, no inventamos asistencias: la UI muestra el error y
+  // el estado vacío. Si salió bien, completamos a quienes no tuvieron filas.
+  if (!asistenciaError) {
+    for (const miembro of miembros) {
+      if (!porMiembro[miembro.id]) {
+        porMiembro[miembro.id] = calcularAsistenciaMiembro({
+          visitas: [],
+          membresiaDesde: miembro.membresiaDesde,
+          hoy,
+          meses,
+        });
+      }
+    }
+  }
+
   return {
     miembros,
     config,
     hoy,
     setupError: setupError || null,
+    asistencia: { meses, porMiembro },
+    asistenciaError,
   };
 }
