@@ -21,6 +21,8 @@ export const DICCIONARIO_EN: Record<string, string> = {
   "Entrá con tu cuenta del equipo": "Log in with your team account",
   "Correo o contraseña incorrectos. Verificá e intentá de nuevo.":
     "Wrong email or password. Check them and try again.",
+  "Tu usuario está deshabilitado. Hablá con la administradora.":
+    "Your user is disabled. Ask the salon administrator.",
   "Correo electrónico": "Email",
   "Contraseña": "Password",
   "¿Olvidaste tu contraseña?": "Forgot your password?",
@@ -166,6 +168,10 @@ export const DICCIONARIO_EN: Record<string, string> = {
   "Cargando QR…": "Loading QR…",
   "Escanear de nuevo": "Scan again",
   "Reintentar": "Retry",
+  "No se pudieron cargar los miembros.": "The members couldn't be loaded.",
+  "No se pudieron cargar las promociones.": "The promotions couldn't be loaded.",
+  "No se pudieron actualizar los datos.": "The data couldn't be updated.",
+  "Revisá la conexión e intentá de nuevo.": "Check your connection and try again.",
   "Volver": "Back",
   "✅ QR leído:": "✅ QR read:",
   "No se pudo acceder a la cámara. Verificá los permisos o probá en otro navegador.":
@@ -221,6 +227,54 @@ export const DICCIONARIO_EN: Record<string, string> = {
   "✅ Cambios guardados correctamente.": "✅ Changes saved successfully.",
   "Administrador": "Admin",
   "Staff": "Staff",
+  "Equipo": "Team",
+  "Usuarios del salón": "Salon users",
+  "Deshabilitá a alguien del staff para que no pueda iniciar sesión. Su historial se conserva y podés habilitarlo de nuevo cuando quieras.":
+    "Disable a staff member so they can't log in. Their history is kept and you can enable them again whenever you want.",
+  "Falta correr el SQL de Equipo en Supabase.":
+    "The Team SQL hasn't been run in Supabase yet.",
+  "Mientras tanto, no se puede deshabilitar a nadie.":
+    "Until then, no one can be disabled.",
+  "No se pudo cargar el equipo.": "Couldn't load the team.",
+  "No se pudo cargar el equipo. Intentá de nuevo.":
+    "Couldn't load the team. Try again.",
+  "Cargando equipo…": "Loading team…",
+  "No hay usuarios para mostrar.": "No users to show.",
+  "Sin nombre": "No name",
+  "Sin correo": "No email",
+  "Último acceso:": "Last login:",
+  "Activo": "Active",
+  "Deshabilitado": "Disabled",
+  "Sin acceso": "No access",
+  "Vos": "You",
+  "Deshabilitar": "Disable",
+  "Habilitar": "Enable",
+  "Deshabilitar usuario": "Disable user",
+  "Habilitar usuario": "Enable user",
+  "Va a poder iniciar sesión de nuevo.": "They'll be able to log in again.",
+  "No va a poder iniciar sesión hasta que lo habilites de nuevo.":
+    "They won't be able to log in until you enable them again.",
+  "Usuario habilitado. Ya puede iniciar sesión.":
+    "User enabled. They can log in again.",
+  "Usuario deshabilitado. Ya no puede iniciar sesión.":
+    "User disabled. They can no longer log in.",
+  "No se pudo cambiar el estado. Intentá de nuevo.":
+    "Couldn't change the status. Try again.",
+  "Solo el administrador puede administrar el equipo.":
+    "Only the admin can manage the team.",
+  "Falta SUPABASE_SERVICE_ROLE_KEY en el servidor. Agregala en .env.local (local) o en Vercel, y reiniciá/redeployá la app.":
+    "SUPABASE_SERVICE_ROLE_KEY is missing on the server. Add it to .env.local (local) or Vercel, then restart/redeploy the app.",
+  "Los datos del usuario no son válidos.": "The user data isn't valid.",
+  "No podés deshabilitar tu propio usuario.":
+    "You can't disable your own user.",
+  "No se pudo leer el equipo.": "Couldn't read the team.",
+  "El usuario no existe.": "The user doesn't exist.",
+  "Solo se pueden deshabilitar usuarios del staff.":
+    "Only staff users can be disabled.",
+  "No se pudo actualizar el acceso del usuario en Supabase Auth.":
+    "Couldn't update the user's access in Supabase Auth.",
+  "No se pudo guardar el estado del usuario.":
+    "Couldn't save the user's status.",
   "Personalizar tarjeta": "Customize card",
   "Color de acento": "Accent color",
   "Recompensas": "Rewards",
@@ -281,6 +335,9 @@ export const DICCIONARIO_EN: Record<string, string> = {
   "Marcar como entregado": "Mark as delivered",
   "Total": "Total",
   "Sin leer": "Unread",
+  "Clientes inactivos": "Inactive clients",
+  "cliente": "client",
+  "días sin visita": "days without a visit",
   "Felicitar": "Congratulate",
   "Ver tarjeta": "See card",
   "Reagendar": "Reschedule",
@@ -353,6 +410,7 @@ export const DICCIONARIO_EN: Record<string, string> = {
   "pagos registrados": "payments recorded",
   "Recordar a pendientes": "Remind pending members",
   "Todavía no hay miembros.": "There are no members yet.",
+  "Todavía no hay clientes.": "There are no clients yet.",
   "Ningún miembro coincide con los filtros.":
     "No members match the filters.",
   "Marcá a una clienta como miembro desde Home para empezar.":
@@ -450,8 +508,77 @@ export const DICCIONARIO_EN: Record<string, string> = {
   "Membresía vencida: se registró como cliente regular.":
     "Membership overdue: recorded as a regular client.",
 
+  // ===== Miembros: asistencia mensual =====
+  "Cuotas": "Dues",
+  "Asistencia": "Attendance",
+  "Asistencia de miembros": "Member attendance",
+  "Controlá quién vino al menos una vez en el mes.":
+    "See who came at least once during the month.",
+  "No se pudo cargar el historial de visitas.":
+    "The visit history couldn't be loaded.",
+  "Miembros evaluados": "Members evaluated",
+  "en total": "in total",
+  "Ya vinieron": "Already came",
+  "Cumplieron": "Met the goal",
+  "del total": "of the total",
+  "Aún no vienen": "Haven't come yet",
+  "No cumplieron": "Didn't meet the goal",
+  "parciales": "partial",
+  "Parciales": "Partials",
+  "Sin parciales": "No partial months",
+  "Cumplimiento": "Compliance",
+  "Pagan pero no vinieron este mes": "Paid but didn't come this month",
+  "Están al día con la cuota, pero todavía no tienen visitas.":
+    "They're up to date with their fee, but have no visits yet.",
+  "Vinieron con pago pendiente": "Came with a pending payment",
+  "Ya vinieron este mes, pero tienen cuota pendiente.":
+    "They came this month, but have a pending fee.",
+  "Buscar por nombre o código": "Search by name or code",
+  "Nombre o código": "Name or code",
+  "Días visitados": "Days visited",
+  "Última visita": "Last visit",
+  "Mes anterior": "Previous month",
+  "Pago": "Payment",
+  "Pago actual": "Current payment",
+  "Ver detalle": "View details",
+  "días": "days",
+  "Vino como regular": "Came as a regular",
+  "Ya vino": "Already came",
+  "Cumplió": "Met the goal",
+  "No cumplió": "Didn't meet the goal",
+  "Aún no viene": "Haven't come yet",
+  "Parcial": "Partial",
+  "Sin datos": "No data",
+  "día visitado": "day visited",
+  "días visitados": "days visited",
+  "Alguna visita se registró como regular porque la membresía estaba vencida.":
+    "A visit was recorded as regular because the membership was overdue.",
+  "Se unió a la membresía este mes, por eso no se cuenta como incumplimiento.":
+    "They joined the membership this month, so it isn't counted as a miss.",
+  "No era miembro en este mes.": "They weren't a member this month.",
+  "Calendario del mes": "Month calendar",
+  "Historial de asistencia": "Attendance history",
+  "Visitó": "Visited",
+  "Sin visita": "No visit",
+  "Lun": "Mon",
+  "Mar": "Tue",
+  "Mié": "Wed",
+  "Jue": "Thu",
+  "Vie": "Fri",
+  "Sáb": "Sat",
+  "Dom": "Sun",
+  "No hay datos de asistencia para este mes.":
+    "There's no attendance data for this month.",
+  "Probá con otro mes.": "Try another month.",
+  "Pago pendiente": "Pending payment",
+
   // ===== Promociones (Fase 2) =====
   "Promociones": "Promotions",
+  "Campañas y cumpleaños": "Campaigns & birthdays",
+  "Enviá promociones a tus miembros o a todos tus clientes, y personalizá el correo de cumpleaños.":
+    "Send promotions to your members or all clients, and customize the birthday email.",
+  "Enviar a": "Send to",
+  "Todos los clientes": "All clients",
   "Campañas para miembros": "Member campaigns",
   "Escribí una promoción del mes y enviála por correo a tus miembros.":
     "Write a monthly promotion and email it to your members.",
@@ -479,8 +606,11 @@ export const DICCIONARIO_EN: Record<string, string> = {
     "Fill in subject, title and message before sending.",
   "No hay miembros con correo válido para enviar.":
     "There are no members with a valid email to send to.",
+  "No hay clientes con correo válido para enviar.":
+    "There are no clients with a valid email to send to.",
   "Por ahora se pueden enviar hasta": "For now, up to",
   "miembros por campaña.": "members per campaign.",
+  "clientes por campaña.": "clients per campaign.",
   "No se pudo enviar la promoción.": "The promotion couldn't be sent.",
   "Correo de prueba enviado a tu correo.":
     "Test email sent to your email.",
@@ -500,17 +630,22 @@ export const DICCIONARIO_EN: Record<string, string> = {
   "Ej.: 20% de descuento para miembros": "E.g. 20% off for members",
   "Escribí el mensaje que van a recibir tus miembros.":
     "Write the message your members will receive.",
+  "Escribí el mensaje que van a recibir tus clientes.":
+    "Write the message your clients will receive.",
   "No hace falta saludar: el correo ya incluye el nombre de la clienta.":
     "No need to greet: the email already includes the client's name.",
   "Se enviará a": "It will be sent to",
   "miembros con correo válido.": "members with a valid email.",
+  "clientes con correo válido.": "clients with a valid email.",
   "sin correo": "without email",
   "dados de baja": "opted out",
   "Enviar prueba a mi correo": "Send test to my email",
   "Enviar a miembros": "Send to members",
+  "Enviar a clientes": "Send to clients",
   "Vista previa": "Preview",
   "Así lo va a ver la clienta": "This is how the client will see it",
   "Promoción para miembros": "Promotion for members",
+  "Promoción para clientes": "Promotion for clients",
   "Hola": "Hello",
   "Tu mensaje aparecerá acá.": "Your message will appear here.",
   "Ver mi tarjeta": "View my card",
@@ -532,6 +667,45 @@ export const DICCIONARIO_EN: Record<string, string> = {
     "The client will receive promotions again.",
   "No se pudo actualizar. Revisá que el SQL de Promociones esté corrido.":
     "Couldn't update. Check that the Promotions SQL has been run.",
+
+  // ===== Cumpleaños =====
+  "Correo de cumpleaños": "Birthday email",
+  "El mensaje se manda automáticamente el día del cumpleaños de cada clienta.":
+    "The message is sent automatically on each client's birthday.",
+  "Falta correr el SQL de Cumpleaños en Supabase.":
+    "The Birthday SQL hasn't been run in Supabase yet.",
+  "Mientras tanto, el envío automático usa el mensaje por defecto.":
+    "Until then, the automatic email uses the default message.",
+  "Mensaje del correo": "Email message",
+  "El asunto, el título y el diseño quedan fijos. Podés usar saltos de línea para separar párrafos.":
+    "The subject, title and design are fixed. You can use line breaks to separate paragraphs.",
+  "El asunto, el título, el botón y el pie también se traducen según el idioma.":
+    "The subject, title, button and footer are also translated according to the language.",
+  "Si lo dejás vacío, se usa el mensaje por defecto.":
+    "If you leave it empty, the default message is used.",
+  "Idioma del correo": "Email language",
+  "Mensaje en español": "Message in Spanish",
+  "Mensaje en inglés": "Message in English",
+  "Se envía en inglés a clientes de países de habla inglesa y en español al resto.":
+    "It's sent in English to clients from English-speaking countries and in Spanish to everyone else.",
+  "Se guardan las versiones en español e inglés.":
+    "Both the Spanish and English versions are saved.",
+  "La prueba se envía en el idioma seleccionado.":
+    "The test is sent in the selected language.",
+  "Guardar mensajes": "Save messages",
+  "Mensajes guardados.": "Messages saved.",
+  "No se pudo guardar el mensaje. Intentá de nuevo.":
+    "Couldn't save the message. Try again.",
+  "No se pudo enviar la prueba.": "Couldn't send the test.",
+  "Feliz cumpleaños": "Happy birthday",
+  "¡Feliz cumpleaños,": "Happy birthday,",
+  "Un abrazo del equipo": "A hug from the team",
+  "Gracias por ser parte de nuestra comunidad":
+    "Thank you for being part of our community",
+  "Te esperamos en el salón para celebrarte.":
+    "We'll wait for you at the salon to celebrate.",
+  "Con cariño, equipo AfroBroccoli.":
+    "With love, the AfroBroccoli team.",
 };
 
 export type Idioma = "es" | "en";

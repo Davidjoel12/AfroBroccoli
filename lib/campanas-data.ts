@@ -1,19 +1,25 @@
-import { redirect } from "next/navigation";
-import PromocionesPanel from "@/components/config/promociones-panel";
-import { devDelay } from "@/lib/dev-delay";
-import { claveDia } from "@/lib/fechas";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { claveDia } from "./fechas";
 import {
   erroresDe,
   type Campana,
-  type MiembroPromocion,
-} from "@/lib/campanas";
-import { createClient } from "@/lib/supabase-server";
+  type ClientePromocion,
+} from "./campanas";
+
+// ============================================================================
+// Lectura de datos de Promociones
+//
+// El Server Component la resuelve antes de renderizar, igual que Perfil y
+// Personalizar tarjeta. El envío real sigue en /api/miembros/promocion, que
+// valida el rol de admin en el servidor.
+// ============================================================================
 
 type ClienteFila = {
   id: string;
   nombre: string;
   codigo: string | null;
   email: string | null;
+  membresia: boolean;
   promociones_opt_out: boolean | null;
 };
 
@@ -29,32 +35,32 @@ type CampanaFila = {
   errores: unknown;
 };
 
-export default async function PromocionesPage() {
-  await devDelay();
+export type DatosPromociones = {
+  clientes: ClientePromocion[];
+  campanas: Campana[];
+  setupError: string | null;
+  hoy: string;
+};
 
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
-
-  const { data: perfil } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (perfil?.role !== "admin") redirect("/");
-
+export async function cargarDatosPromociones(
+  sb: SupabaseClient
+): Promise<DatosPromociones> {
   let setupError = "";
 
-  const { data: clientesData, error: errClientes } = await supabase
-    .from("clientes")
-    .select("id, nombre, codigo, email, promociones_opt_out")
-    .eq("membresia", true)
-    .order("nombre");
+  const [{ data: clientesData, error: errClientes }, { data: campanasData, error: errCampanas }] =
+    await Promise.all([
+      sb
+        .from("clientes")
+        .select("id, nombre, codigo, email, membresia, promociones_opt_out")
+        .order("nombre"),
+      sb
+        .from("campanas")
+        .select(
+          "id, asunto, titulo, mensaje, vigente_hasta, enviada_at, enviados, omitidos, errores"
+        )
+        .order("enviada_at", { ascending: false })
+        .limit(12),
+    ]);
 
   let filasClientes = (clientesData ?? []) as ClienteFila[];
 
@@ -66,12 +72,11 @@ export default async function PromocionesPage() {
     );
     setupError = errClientes.message;
 
-    // Sin la columna nueva igual mostramos los miembros, pero el envío queda
+    // Sin la columna nueva igual mostramos los clientes, pero el envío queda
     // desactivado hasta que se corra el SQL.
-    const { data: baseData } = await supabase
+    const { data: baseData } = await sb
       .from("clientes")
-      .select("id, nombre, codigo, email")
-      .eq("membresia", true)
+      .select("id, nombre, codigo, email, membresia")
       .order("nombre");
 
     filasClientes = ((
@@ -82,14 +87,6 @@ export default async function PromocionesPage() {
     }));
   }
 
-  const { data: campanasData, error: errCampanas } = await supabase
-    .from("campanas")
-    .select(
-      "id, asunto, titulo, mensaje, vigente_hasta, enviada_at, enviados, omitidos, errores"
-    )
-    .order("enviada_at", { ascending: false })
-    .limit(12);
-
   if (errCampanas) {
     console.error(
       "[promociones:campanas]",
@@ -99,12 +96,13 @@ export default async function PromocionesPage() {
     if (!setupError) setupError = errCampanas.message;
   }
 
-  const miembros: MiembroPromocion[] = filasClientes.map((cliente) => ({
+  const clientes: ClientePromocion[] = filasClientes.map((cliente) => ({
     id: cliente.id,
     nombre: cliente.nombre,
     codigo: (cliente.codigo ?? "").trim(),
     correo: (cliente.email ?? "").trim(),
     optOut: Boolean(cliente.promociones_opt_out),
+    membresia: Boolean(cliente.membresia),
   }));
 
   const campanas: Campana[] = ((campanasData ?? []) as CampanaFila[]).map(
@@ -121,12 +119,10 @@ export default async function PromocionesPage() {
     })
   );
 
-  return (
-    <PromocionesPanel
-      miembros={miembros}
-      campanas={campanas}
-      setupError={setupError || null}
-      hoy={claveDia()}
-    />
-  );
+  return {
+    clientes,
+    campanas,
+    setupError: setupError || null,
+    hoy: claveDia(),
+  };
 }

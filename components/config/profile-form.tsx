@@ -8,6 +8,7 @@ import { Field, Input } from "@/components/ui/input";
 import { supabase } from "@/lib/supabase";
 import { useUsuario } from "@/lib/use-usuario";
 import { useT } from "@/components/i18n/language-provider";
+import EquipoPanel from "@/components/config/equipo-panel";
 
 const BUCKET = "logo";
 const LOGO_POR_DEFECTO = "/logo.jpg";
@@ -106,8 +107,9 @@ export default function ProfileForm() {
   const soloLectura = !cargando && !esAdmin;
 
   return (
-    <Card className="p-6 sm:p-8">
-      <h2 className="text-2xl font-semibold">{t("Perfil")}</h2>
+    <>
+      <Card className="p-6 sm:p-8">
+        <h2 className="text-2xl font-semibold">{t("Perfil")}</h2>
       <p className="mb-6 mt-1 text-base text-muted">{t("Actualiza tus datos de la empresa")}</p>
 
       {guardado && (
@@ -217,6 +219,13 @@ export default function ProfileForm() {
           </p>
         )}
       </div>
-    </Card>
+      </Card>
+
+      {esAdmin && usuario && (
+        <div className="mt-5">
+          <EquipoPanel usuarioActualId={usuario.id} />
+        </div>
+      )}
+    </>
   );
 }

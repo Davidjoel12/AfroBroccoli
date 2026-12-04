@@ -6,10 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { PillTabs } from "@/components/ui/pill-tabs";
+import MiembrosAsistencia from "@/components/config/miembros-asistencia";
 import { useT } from "@/components/i18n/language-provider";
 import { supabase } from "@/lib/supabase";
 import { enlaceWhatsapp } from "@/lib/config";
 import { cn } from "@/lib/utils";
+import type { DatosAsistencia } from "@/lib/asistencia";
 import {
   cuotasCobrables,
   estadoCuotaDe,
@@ -25,14 +28,16 @@ import {
 // ============================================================================
 // Página de Miembros
 //
-// Solo la usa el admin. La ruta y la tabla de cuotas están protegidas en el
-// servidor; acá se maneja la interfaz, los pagos y los recordatorios.
+// Solo la usa el admin. La ruta valida el rol en el servidor y las tablas
+// siguen protegidas por RLS; acá se maneja la interfaz, los pagos y los
+// recordatorios.
 // ============================================================================
 
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAXIMO_RECORDATORIOS = 50;
 
 type Filtro = "todos" | "al_dia" | "pendientes" | "vencidos" | "revisar";
+type Vista = "cuotas" | "asistencia";
 
 const FILTROS: Array<{ id: Filtro; label: string }> = [
   { id: "todos", label: "Todos" },
@@ -924,14 +929,19 @@ export default function MiembrosPanel({
   config,
   hoy,
   setupError,
+  asistencia,
+  asistenciaError,
 }: {
   miembros: MiembroMembresia[];
   config: ConfigMembresia;
   hoy: string;
   setupError: string | null;
+  asistencia: DatosAsistencia;
+  asistenciaError: string | null;
 }) {
   const t = useT();
   const router = useRouter();
+  const [vista, setVista] = useState<Vista>("cuotas");
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [montoDefecto, setMontoDefecto] = useState(String(config.monto));
@@ -1272,6 +1282,18 @@ export default function MiembrosPanel({
 
   return (
     <div className="flex flex-col gap-5">
+      <PillTabs
+        tabs={[
+          { id: "cuotas", label: t("Cuotas") },
+          { id: "asistencia", label: t("Asistencia") },
+        ]}
+        active={vista}
+        onChange={(id) => setVista(id as Vista)}
+        className="flex-wrap"
+      />
+
+      {vista === "cuotas" && (
+        <>
       <Card className="overflow-hidden p-0">
         <div className="bg-ink p-6 text-cream sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-5">
@@ -1696,6 +1718,18 @@ export default function MiembrosPanel({
           )}
         </div>
       </Card>
+        </>
+      )}
+
+      {vista === "asistencia" && (
+        <MiembrosAsistencia
+          miembros={miembros}
+          asistencia={asistencia.porMiembro}
+          meses={asistencia.meses}
+          hoy={hoy}
+          error={asistenciaError}
+        />
+      )}
 
       {pago && (
         <PagoModal

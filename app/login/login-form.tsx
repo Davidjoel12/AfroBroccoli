@@ -7,27 +7,61 @@ import { Field, Input } from "@/components/ui/input";
 import { supabase } from "@/lib/supabase";
 import { useT } from "@/components/i18n/language-provider";
 
-export default function LoginForm() {
+export default function LoginForm({
+  avisoDeshabilitado = false,
+}: {
+  avisoDeshabilitado?: boolean;
+}) {
   const t = useT();
   const router = useRouter();
   const [pantalla, setPantalla] = useState<"login" | "recuperar">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [estado, setEstado] = useState<"idle" | "loading" | "error">("idle");
+  const [errorTipo, setErrorTipo] = useState<
+    "credenciales" | "deshabilitado" | null
+  >(avisoDeshabilitado ? "deshabilitado" : null);
   const [emailRecuperacion, setEmailRecuperacion] = useState("");
   const [enlaceEnviado, setEnlaceEnviado] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setEstado("loading");
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setErrorTipo(null);
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
     if (error) {
       setEstado("error");
-    } else {
-      setEstado("idle");
-      router.push("/");
-      router.refresh();
+      const baneado =
+        error.code === "user_banned" || /banned/i.test(error.message);
+      setErrorTipo(baneado ? "deshabilitado" : "credenciales");
+      return;
     }
+
+    // Respaldo por si el usuario quedó marcado como inactivo sin que Auth lo
+    // haya baneado (por ejemplo, un cambio manual en la base).
+    if (data.user) {
+      const { data: perfil } = await supabase
+        .from("profiles")
+        .select("activo")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      if (perfil?.activo === false) {
+        await supabase.auth.signOut();
+        setEstado("error");
+        setErrorTipo("deshabilitado");
+        return;
+      }
+    }
+
+    setEstado("idle");
+    router.push("/");
+    router.refresh();
   }
 
   // ---- Vista: recuperar contraseña ----
@@ -89,9 +123,16 @@ export default function LoginForm() {
         <p className="text-sm text-muted">{t("Entrá con tu cuenta del equipo")}</p>
       </div>
 
-      {estado === "error" && (
-        <p className="rounded-lg bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
-          {t("Correo o contraseña incorrectos. Verificá e intentá de nuevo.")}
+      {errorTipo && (
+        <p
+          role="alert"
+          className="rounded-lg bg-danger/10 px-4 py-3 text-sm font-medium text-danger"
+        >
+          {errorTipo === "deshabilitado"
+            ? t("Tu usuario está deshabilitado. Hablá con la administradora.")
+            : t(
+                "Correo o contraseña incorrectos. Verificá e intentá de nuevo."
+              )}
         </p>
       )}
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { claveDia } from "@/lib/fechas";
+import { idiomaDePais } from "@/lib/idiomas";
 import { construirCorreoCumpleanos } from "@/lib/premios";
 import { enviarCorreo, origenDe } from "@/lib/email";
 
@@ -26,6 +27,7 @@ type ClienteCumple = {
   codigo: string | null;
   nombre: string;
   email: string | null;
+  pais: string | null;
   cumpleanos: string | null;
   cumpleanos_correo_anio: number | null;
 };
@@ -72,14 +74,37 @@ export async function GET(request: Request) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data, error } = await supabase
-    .from("clientes")
-    .select(
-      "id, codigo, nombre, email, cumpleanos, cumpleanos_correo_anio"
-    )
-    .not("cumpleanos", "is", null)
-    .not("email", "is", null)
-    .order("nombre");
+  const [{ data, error }, { data: configData, error: errConfig }] =
+    await Promise.all([
+      supabase
+        .from("clientes")
+        .select(
+          "id, codigo, nombre, email, pais, cumpleanos, cumpleanos_correo_anio"
+        )
+        .not("cumpleanos", "is", null)
+        .not("email", "is", null)
+        .order("nombre"),
+      // `*` para que una migración pendiente de `cumpleanos_mensaje_en` no
+      // haga perder el mensaje en español que ya estaba guardado.
+      supabase
+        .from("config")
+        .select("*")
+        .eq("id", 1)
+        .maybeSingle(),
+    ]);
+
+  if (errConfig) {
+    console.error("[cumpleanos:config]", errConfig.code, errConfig.message);
+  }
+
+  const mensajeCumpleanosEs =
+    typeof configData?.cumpleanos_mensaje === "string"
+      ? configData.cumpleanos_mensaje.trim()
+      : "";
+  const mensajeCumpleanosEn =
+    typeof configData?.cumpleanos_mensaje_en === "string"
+      ? configData.cumpleanos_mensaje_en.trim()
+      : "";
 
   if (error) {
     console.error("[cumpleanos:cron]", error.code, error.message);
@@ -121,10 +146,18 @@ export async function GET(request: Request) {
       continue;
     }
 
+    // El idioma sale del país cargado en la clienta. Si no tiene país, o no
+    // es un país de habla inglesa, se manda en español.
+    const idioma = idiomaDePais(cliente.pais);
+    const mensaje =
+      idioma === "en" ? mensajeCumpleanosEn : mensajeCumpleanosEs;
+
     const correoArmado = construirCorreoCumpleanos({
       nombre: cliente.nombre,
       codigo: cliente.codigo,
       correo,
+      mensaje: mensaje || undefined,
+      idioma,
       origen,
     });
 
